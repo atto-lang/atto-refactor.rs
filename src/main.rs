@@ -1,4 +1,5 @@
-use std::io::{self, Read};
+mod input;
+use std::io;
 use std::process::ExitCode;
 
 fn rows(input: &str) -> impl Iterator<Item = (usize, Vec<&str>)> {
@@ -15,6 +16,9 @@ fn number<T: std::str::FromStr>(value: &str, line: usize) -> Result<T, String> {
 }
 
 fn identifier(s: &str) -> bool {
+    if s.len() > 256 {
+        return false;
+    }
     let mut bytes = s.bytes();
     bytes
         .next()
@@ -47,6 +51,9 @@ fn rewrite(input: &str, source: &str, old: &str, new: &str) -> Result<String, St
         return Err("no occurrence spans supplied".into());
     }
     ranges.sort_unstable();
+    if source.len() + ranges.len() * new.len().saturating_sub(old.len()) > 4 * 1024 * 1024 {
+        return Err("rename output exceeds 4 MiB".into());
+    }
     let mut out = String::new();
     let mut tail = 0;
     for (a, b) in ranges {
@@ -64,21 +71,40 @@ fn run(input: &str, args: &[String]) -> Result<String, String> {
     let [old, new, path] = args else {
         return Err("usage: atto-refactor OLD NEW SOURCE".into());
     };
-    let source = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let source = input::text(
+        input::open_file(path).map_err(|e| e.to_string())?,
+        1024 * 1024,
+    )
+    .map_err(|e| format!("{path}: {e}"))?;
     rewrite(input, &source, old, new)
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut input = String::new();
-    let result = io::stdin()
-        .read_to_string(&mut input)
+    let args = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.into_string().map_err(|_| "arguments must be UTF-8"))
+        .collect::<Result<Vec<_>, _>>();
+    let args = match args {
+        Ok(args) => args,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let result = input::text(io::stdin().lock(), 1024 * 1024)
         .map_err(|error| format!("stdin: {error}"))
-        .and_then(|_| run(&input, &args));
+        .and_then(|input| run(&input, &args));
     match result {
         Ok(output) => {
-            print!("{output}");
-            ExitCode::SUCCESS
+            use std::io::Write;
+            match std::io::stdout().lock().write_all(output.as_bytes()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("stdout: {error}");
+                    ExitCode::from(2)
+                }
+            }
         }
         Err(error) => {
             eprintln!("{error}");

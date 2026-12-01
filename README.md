@@ -23,3 +23,9 @@ Run the tests with `cargo test --locked`.
 ## Current scope
 
 A caller supplies the resolved occurrences. Index-driven cross-file selection, collision analysis and edits to disk are future work.
+
+## Input limits
+
+File inputs must be regular files and are limited to 1 MiB per file. Standard input is limited to 1 MiB.
+
+Identifiers are limited to 256 bytes and output to 4 MiB.
