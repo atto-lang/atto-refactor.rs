@@ -29,3 +29,35 @@ A caller supplies the resolved occurrences. Index-driven cross-file selection, c
 File inputs must be regular files and are limited to 1 MiB per file. Standard input is limited to 1 MiB.
 
 Identifiers are limited to 256 bytes and output to 4 MiB.
+
+## AI implementation handoff (proposed, not verified)
+
+### Architectural purpose
+
+Own guarded source transformations; semantic symbol resolution belongs to the compiler/index rather than text matching.
+
+### Module boundaries
+
+Current inspected entry point: `src/main.rs`, with `input` module and unit tests. `Cargo.toml` defines the package. Preserve existing examples and CLI behavior. Proposed files (create only after inspecting current tree): spans.rs: UTF-8 byte ranges; edits.rs: validation and deterministic application; rename.rs: proposed symbol-aware planner; transaction.rs: proposed atomic multi-file application; tests/fixtures/: scope and stale edits.
+
+### Dependencies and integration contracts
+
+atto-index.rs supplies stable symbols and exact source digests; atto-spec owns syntax; atto-lsp.rs handles editor protocol and coordinate conversion; compilers validate transformed source. Pin schema versions and source revisions; reject missing or incompatible inputs rather than silently translating semantics. Backend support must be recorded per target, not inferred from a host-only test.
+
+### Implementation phases
+
+- [ ] Preserve stdout-only guarded rewrite and resource limits.
+- [ ] Introduce source-versioned edit plans and stable ordering.
+- [ ] Resolve cross-file references and reject collisions/shadowing using compiler/index evidence.
+- [ ] Implement dry-run and atomic or recoverable multi-file application.
+- [ ] Validate parse/type/ownership equivalence and cross-backend diagnostics.
+
+### Acceptance and verification
+
+Reject stale/overlapping/non-boundary ranges, malformed identifiers and resource excess. Exhaustively test small edit sequences for order independence and non-overlapping preservation, include shadowing and UTF-8 negative fixtures. Never claim semantic rename solely from matched text.
+
+Run `cargo fmt --check`, `cargo test --locked`, and `cargo clippy --locked --all-targets -- -D warnings` where supported; execute documented examples and assert stdout, stderr and exit status. Record toolchain, exact head/tree SHA, commands, actual steps, results, fixture counts and negative controls. These commands are proposed gates, not an executed receipt. Distinguish bounded models, solver proofs, unit tests and actual generated guest execution.
+
+### Agent instructions
+
+Read [organization AGENTS.md](https://github.com/atto-lang/.github/blob/main/AGENTS.md) and local instructions first. Inspect main, existing PRs, issues and relevant legacy work. Update existing candidates rather than duplicate changes; resolve conflicts semantically and requalify changed trees. Start each implementation slice with a failing regression and a scoped draft PR. Use [atto-spec](https://github.com/atto-lang/atto-spec), [compiler parity](https://github.com/atto-lang/atto-compilers-parity-testing) and [platform conformance](https://github.com/atto-lang/atto-platform-conformance) contracts; distinguish Java, Rust, LLVM, .NET, Cranelift, Wasm, JS, Forge and Wasmtime support where applicable. Zero-step CI is NOT_EXECUTED. Alternate private CI requires independently approved exact source/destination transfer, verified tree identity and no cross-org credentials. Preserve all review gates. At handoff record status, blockers and the next smallest testable slice.
