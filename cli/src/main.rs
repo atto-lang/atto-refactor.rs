@@ -120,11 +120,11 @@ mod tests {
     fn example() {
         assert_eq!(
             run(
-                include_str!("../examples/input.txt"),
+                include_str!("../../examples/input.txt"),
                 &[
                     "amount".to_owned(),
                     "total".to_owned(),
-                    "examples/sample.atto".to_owned()
+                    concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/sample.atto").to_owned()
                 ]
             )
             .unwrap(),
@@ -138,7 +138,7 @@ mod tests {
             &[
                 "amount".to_owned(),
                 "total".to_owned(),
-                "examples/sample.atto".to_owned()
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/sample.atto").to_owned()
             ]
         )
         .is_err());
